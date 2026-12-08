@@ -1,0 +1,63 @@
+# Tests the Rust core + logger and builds the Raspberry Pi package (program, setup.sh, config).
+# Every run has the packages as artifacts; a version tag (v0.1.0) also puts them on the
+# Releases page, where pi/SETUP.md links to.
+name: pi-logger
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+    paths: ["crates/**", "Cargo.toml", "Cargo.lock", "pi/**", ".github/workflows/pi-logger.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: shellcheck pi/*.sh
+      - run: cargo test -p ms41-core -p ms41-logger
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { target: aarch64-unknown-linux-gnu, name: arm64 }
+          - { target: armv7-unknown-linux-gnueabihf, name: armv7 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo install cross --locked
+      - run: cross build --release -p ms41-logger --target ${{ matrix.target }}
+      - name: Package
+        run: |
+          mkdir ms41-logger-pi
+          cp pi/* LICENSE target/${{ matrix.target }}/release/ms41-logger ms41-logger-pi/
+          tar czf ms41-logger-pi-${{ matrix.name }}.tar.gz ms41-logger-pi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ms41-logger-pi-${{ matrix.name }}
+          path: ms41-logger-pi-${{ matrix.name }}.tar.gz
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { merge-multiple: true }
+      # windows-app.yml uploads to the same release; whichever is first creates it
+      - run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes || gh release view "$GITHUB_REF_NAME"
+          gh release upload "$GITHUB_REF_NAME" ms41-logger-pi-*.tar.gz --clobber

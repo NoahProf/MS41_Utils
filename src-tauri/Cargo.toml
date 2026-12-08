@@ -1,0 +1,25 @@
+[package]
+name = "ms41-utils"
+version = "0.1.0"
+description = "MS41 tuning + DS2 logging"
+edition = "2021"
+license = "GPL-3.0-only"
+
+[lib]
+name = "ms41_utils_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+ms41-core = { path = "../crates/ms41-core", features = ["usb-info"] }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "2", default-features = false, features = ["json"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_Power"] }

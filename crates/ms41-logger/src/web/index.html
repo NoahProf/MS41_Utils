@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1015">
+<title>MS41 Logger</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0d1015; --panel: #13171e; --panel2: #1a2029; --sunken: #0a0d11;
+  --fg: #e7ebf0; --muted: #98a3b3; --line: #262e39; --line-strong: #354050;
+  --accent: #4c9aff; --accent-bg: rgba(76,154,255,.14);
+  --ok: #3cc07f; --ok-bg: rgba(60,192,127,.12);
+  --warn: #f0a23b; --warn-bg: rgba(240,162,59,.12);
+  --danger: #f2555a; --danger-text: #ff8a8e; --danger-bg: rgba(242,85,90,.14);
+  --mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #f4f6f9; --panel: #ffffff; --panel2: #eef1f5; --sunken: #e9edf2;
+    --fg: #141a22; --muted: #5d6877; --line: #dde3ea; --line-strong: #c5cdd8;
+    --accent: #1f6fd9; --accent-bg: rgba(31,111,217,.1);
+    --ok: #1f9a5c; --ok-bg: rgba(31,154,92,.1);
+    --warn: #b86e08; --warn-bg: rgba(184,110,8,.1);
+    --danger: #d23a40; --danger-text: #b3262c; --danger-bg: rgba(210,58,64,.1);
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); }
+body {
+  font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Inter, Roboto, sans-serif;
+  padding: max(12px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  max-width: 900px; margin: 0 auto; -webkit-tap-highlight-color: transparent;
+}
+header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+h1 { font-size: 17px; margin: 0 auto 0 0; font-weight: 650; letter-spacing: .01em; }
+h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; margin: 22px 0 8px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 550;
+  background: var(--panel2); color: var(--muted); border: 1px solid var(--line); white-space: nowrap; }
+.pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.pill.ok { color: var(--ok); background: var(--ok-bg); border-color: transparent; }
+.pill.warn { color: var(--warn); background: var(--warn-bg); border-color: transparent; }
+.pill.err { color: var(--danger-text); background: var(--danger-bg); border-color: transparent; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.drive { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.drive .what { flex: 1; min-width: 160px; }
+.drive .big { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.drive .sub { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.badge { font-size: 12px; font-weight: 700; letter-spacing: .06em; padding: 3px 8px; border-radius: 6px; background: var(--accent); color: #fff; animation: pulse 1s infinite alternate; }
+@keyframes pulse { to { opacity: .55; } }
+button { font: inherit; font-weight: 600; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--panel2); color: var(--fg);
+  padding: 9px 16px; min-height: 40px; cursor: pointer; }
+button:active { transform: translateY(1px); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.small { padding: 4px 10px; min-height: 30px; font-size: 13px; border-radius: 8px; }
+button.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+@media (max-width: 420px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+.tile { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 12px; min-width: 0; }
+.tile .k { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+.tile .v { font: 600 30px/1.15 var(--mono); font-variant-numeric: tabular-nums; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .u { font: 500 13px var(--mono); color: var(--muted); margin-left: 3px; }
+.tile.knock .v { color: var(--danger-text); }
+.tile.knock { border-color: var(--danger); background: var(--danger-bg); }
+.stale .v, .stale td.val { opacity: .35; }
+table { width: 100%; border-collapse: collapse; }
+.vals td { padding: 7px 4px; border-bottom: 1px solid var(--line); }
+.vals tr:last-child td { border-bottom: 0; }
+.vals td.val { text-align: right; font: 500 14px var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vals td.u { color: var(--muted); font: 12px var(--mono); width: 1%; white-space: nowrap; padding-left: 6px; }
+.logs .drv { border-top: 1px solid var(--line); padding: 10px 0; }
+.logs .drv:first-child { border-top: 0; padding-top: 2px; }
+.row { display: flex; align-items: center; gap: 8px; }
+.row .n { flex: 1; min-width: 0; }
+.row .t { font-weight: 600; font-variant-numeric: tabular-nums; }
+.row .m { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.pulls { margin: 6px 0 0 12px; padding-left: 10px; border-left: 2px solid var(--line); display: grid; gap: 4px; }
+.pulls .row .t { font-weight: 550; font-size: 14px; }
+.kn { color: var(--danger-text); font-weight: 600; }
+a.dl { color: var(--accent); text-decoration: none; font-weight: 600; font-size: 14px; padding: 6px 4px; white-space: nowrap; }
+.empty { color: var(--muted); padding: 6px 0; }
+.msgs { font: 12px/1.5 var(--mono); max-height: 240px; overflow: auto; }
+.msgs div { padding: 2px 0; overflow-wrap: anywhere; }
+.msgs .error { color: var(--danger-text); }
+.msgs .warn { color: var(--warn); }
+.msgs .ok { color: var(--ok); }
+.msgs time { color: var(--muted); margin-right: 8px; }
+footer { color: var(--muted); font-size: 12px; margin-top: 20px; display: flex; gap: 12px; flex-wrap: wrap; }
+input[type=search] { font: inherit; width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line-strong);
+  background: var(--sunken); color: var(--fg); margin: 10px 0 6px; }
+.plist { max-height: 55vh; overflow: auto; margin: 0 -14px; padding: 0 14px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.plist .grp { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; padding: 12px 0 4px; }
+.plist label { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); cursor: pointer; min-height: 40px; }
+.plist label:last-child { border-bottom: 0; }
+.plist input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; margin: 0; }
+.plist .pn { flex: 1; min-width: 0; }
+.plist .pn b { font-weight: 550; display: block; }
+.plist .pn small { color: var(--muted); font: 12px var(--mono); overflow-wrap: anywhere; }
+.plist .pu { color: var(--muted); font: 12px var(--mono); white-space: nowrap; }
+.pfoot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 10px; }
+.pfoot .info { flex: 1; min-width: 150px; color: var(--muted); font-size: 13px; }
+.err-banner { display: none; background: var(--danger-bg); color: var(--danger-text); border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; font-weight: 550; }
+</style>
+</head>
+<body>
+<div class="err-banner" id="offline">Logger not reachable — retrying…</div>
+<header>
+  <h1>MS41 Logger</h1>
+  <span class="pill" id="ecuPill">ECU</span>
+  <span class="pill" id="wbPill" hidden>Wideband</span>
+</header>
+
+<div class="card drive">
+  <div class="what">
+    <div class="big" id="driveBig">—</div>
+    <div class="sub" id="driveSub">Waiting for the ECU</div>
+  </div>
+  <span class="badge" id="pullBadge" hidden>PULL</span>
+  <button id="pauseBtn">Pause</button>
+</div>
+
+<h2>Live</h2>
+<div id="live">
+  <div class="tiles" id="tiles"></div>
+  <div class="card" style="margin-top:8px"><table class="vals"><tbody id="vals"></tbody></table></div>
+</div>
+
+<div id="psec" hidden>
+<h2>Parameters</h2>
+<div class="card">
+  <div class="row">
+    <div class="n"><div class="t" id="pSum">—</div><div class="m" id="pSrc"></div></div>
+    <button class="small" id="pEdit">Choose…</button>
+  </div>
+  <div id="pEditor" hidden>
+    <input type="search" id="pSearch" placeholder="Search parameters" aria-label="Search parameters" autocomplete="off">
+    <div class="plist" id="pList"></div>
+    <div class="pfoot">
+      <span class="info" id="pCount"></span>
+      <button class="small ghost" id="pDefault">Default set</button>
+      <button class="small" id="pCancel">Cancel</button>
+      <button class="small primary" id="pSave">Save</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<h2>Logs</h2>
+<div class="card logs" id="logs"><div class="empty">Loading…</div></div>
+
+<h2>Messages</h2>
+<div class="card msgs" id="msgs"></div>
+
+<footer><span id="disk"></span><span id="ver"></span><span id="dir"></span></footer>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+// Plain-language names, same as prettyName() in the desktop app ("..IGN (°)" → Ignition, °)
+const FRIENDLY = [
+  [/^AFR_Target$/i, "AFR target"], [/^ECT$/i, "Coolant temp"], [/^IAT$/i, "Intake air temp"], [/^IGN$/i, "Ignition"],
+  [/^IPW$/i, "Injector pulse"], [/^IPW_Base$/i, "Inj. pulse (base)"], [/^MAF$/i, "Air mass"], [/^V_MAF$/i, "MAF voltage"],
+  [/^IACV$/i, "Idle valve"], [/^STFT(\d)$/i, "Short trim $1"], [/^LTFT(\d)$/i, "Long trim $1"], [/^IdleFT(\d)$/i, "Idle trim $1"],
+  [/^Knock$/i, "Knock retard"], [/^TPS$/i, "Throttle"], [/^V_Batt$/i, "Battery"], [/^VS$/i, "Speed"],
+];
+function pretty(col) {
+  const m = /^(.*?)\s*\(([^()]*)\)\s*$/.exec(col);
+  let name = (m ? m[1] : col).replace(/^[./]+/, "").trim();
+  const unit = m ? m[2] : "";
+  if (/wideband|uego/i.test(name)) return { name: "AFR wideband", unit: "AFR" };
+  for (const [re, nice] of FRIENDLY) if (re.test(name)) { name = name.replace(re, nice); break; }
+  return { name: name || col, unit };
+}
+const fmt = (v, d) => (v == null || !isFinite(v) ? "—" : Math.abs(v) >= 10000 ? v.toFixed(0) : v.toFixed(d));
+const dur = (s) => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
+const size = (b) => (b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB");
+// "2026-11-20_1734-2_drive.csv" → "20 Nov 2026 · 17:34"
+function when(name) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)_(\d\d)(\d\d)/.exec(name);
+  if (!m) return name;
+  const d = new Date(+m[1], +m[2] - 1, +m[3]);
+  return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) + " · " + m[4] + ":" + m[5];
+}
+
+// "2 Dec 2026 · 21:42–21:58 (16 min)": start from the file name, end = the file's last write
+function span(l) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)_(\d\d)(\d\d)/.exec(l.name);
+  if (!m) return when(l.name);
+  const a = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  const day = a.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  const hm = (d) => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  if (l.active) return `${day} · ${hm(a)} – now`;
+  const b = new Date(l.modified);
+  if (!l.modified || b < a) return `${day} · ${hm(a)}`;
+  const mins = Math.round((b - a) / 60000);
+  const other = b.toDateString() !== a.toDateString() ? b.toLocaleDateString(undefined, { day: "numeric", month: "short" }) + " " : "";
+  return `${day} · ${hm(a)}–${other}${hm(b)} (${mins < 60 ? mins + " min" : Math.floor(mins / 60) + " h " + (mins % 60) + " min"})`;
+}
+
+let state = null, layout = "", lastPulls = -1, lastDrive = null, lastStarted = null;
+
+// ---- parameter chooser ----
+let pinfo = null, psel = null, pToDefault = false;
+const SRC = { phone: "chosen on this page", config: "from the config file", default: "default set" };
+const bytesOf = (ids) => pinfo.catalog.filter((c) => ids.has(c.id)).reduce((a, c) => a + c.len, 0);
+const sameSet = (a, b) => a.size === b.size && [...a].every((x) => b.has(x));
+
+async function loadParams() {
+  try {
+    pinfo = await fetch("api/params", { cache: "no-store" }).then((r) => r.json());
+  } catch (e) { return; }
+  $("psec").hidden = !pinfo.catalog.length;
+  if (!pinfo.catalog.length) return;
+  const sel = new Set(pinfo.selected);
+  $("pSum").textContent = `${sel.size} parameter${sel.size === 1 ? "" : "s"}${pinfo.wideband ? " + wideband" : ""} · ${bytesOf(sel)} bytes per poll`;
+  $("pSrc").textContent = `${SRC[pinfo.source] || pinfo.source} · ${pinfo.catalog.length} available for ${pinfo.ecu_id}`;
+}
+
+function renderParamList() {
+  const q = $("pSearch").value.trim().toLowerCase();
+  const groups = new Map();
+  for (const c of pinfo.catalog) {
+    const nice = pretty(`${c.name} (${c.units})`).name;
+    if (q && ![c.name, c.id, c.group, nice].some((x) => (x || "").toLowerCase().includes(q))) continue;
+    const g = c.group || "Other";
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(`<label><input type="checkbox" data-id="${esc(c.id)}"${psel.has(c.id) ? " checked" : ""}>
+      <span class="pn"><b>${esc(nice)}</b><small>${esc(c.name)} · ${esc(c.id)}</small></span><span class="pu">${esc(c.units)} · ${c.len} B</span></label>`);
+  }
+  $("pList").innerHTML = [...groups].map(([g, rows]) => `<div class="grp">${esc(g)}</div>${rows.join("")}`).join("")
+    || '<div class="empty">No parameter matches.</div>';
+  updateParamCount();
+}
+
+function updateParamCount() {
+  const now = new Set(pinfo.selected);
+  const changed = !sameSet(psel, now) || (pToDefault && pinfo.source === "phone");
+  $("pCount").textContent = `${psel.size} selected · ${bytesOf(psel)} bytes per poll (now ${bytesOf(now)}). Fewer bytes = more samples per second.`;
+  $("pSave").disabled = !psel.size || !changed;
+}
+
+$("pEdit").addEventListener("click", () => {
+  if (!pinfo) return;
+  psel = new Set(pinfo.selected); pToDefault = false;
+  $("pSearch").value = "";
+  $("pEditor").hidden = false; $("pEdit").hidden = true;
+  renderParamList();
+});
+$("pCancel").addEventListener("click", () => { $("pEditor").hidden = true; $("pEdit").hidden = false; });
+$("pSearch").addEventListener("input", renderParamList);
+$("pList").addEventListener("change", (e) => {
+  const id = e.target.dataset && e.target.dataset.id;
+  if (!id) return;
+  if (e.target.checked) psel.add(id); else psel.delete(id);
+  pToDefault = false;
+  updateParamCount();
+});
+$("pDefault").addEventListener("click", () => {
+  psel = new Set(pinfo.default); pToDefault = true;
+  renderParamList();
+});
+$("pSave").addEventListener("click", async () => {
+  if (!psel.size) return;
+  if (state && state.drive && !confirm("Save and restart logging? The current drive is closed; a new one starts a few seconds later.")) return;
+  const toDefault = pToDefault && sameSet(psel, new Set(pinfo.default));
+  const btn = $("pSave");
+  btn.disabled = true; btn.textContent = "Saving…";
+  try {
+    const r = await fetch("api/params", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: toDefault ? null : pinfo.catalog.filter((c) => psel.has(c.id)).map((c) => c.id) }) });
+    if (!r.ok) throw new Error(await r.text());
+    $("pEditor").hidden = true; $("pEdit").hidden = false;
+    $("pSum").textContent = "Restarting with the new parameters…";
+  } catch (e) {
+    alert("Could not save: " + e.message);
+  } finally { btn.textContent = "Save"; btn.disabled = false; }
+});
+
+function tileDefs(s) {
+  const find = (re) => s.cols.findIndex((c) => re.test(c));
+  const k = s.keys;
+  return [
+    ["RPM", k.rpm], ["Throttle", k.tps], ["AFR", k.wb], ["Knock", k.knock], ["Load", k.load],
+    ["Ignition", find(/\.\.IGN\b/i)], ["Coolant", find(/\bECT\b/i)], ["MAF V", k.vmaf], ["Intake", find(/\bIAT\b/i)],
+  ].filter(([, i]) => i != null && i >= 0).slice(0, 6);
+}
+
+function buildLive(s) {
+  const tiles = tileDefs(s);
+  $("tiles").innerHTML = tiles.map(([n, i]) =>
+    `<div class="tile" id="tile${i}"><div class="k">${esc(n)}</div><div class="v"><span id="tv${i}">—</span><span class="u">${esc(pretty(s.cols[i]).unit)}</span></div></div>`).join("");
+  $("vals").innerHTML = s.cols.map((c, i) => { const p = pretty(c);
+    return `<tr><td>${esc(p.name)}</td><td class="val" id="v${i}">—</td><td class="u">${esc(p.unit)}</td></tr>`; }).join("");
+  $("tiles").dataset.idx = tiles.map(([, i]) => i).join(",");
+}
+
+function render(s) {
+  const lay = s.cols.join("|");
+  if (lay !== layout) { layout = lay; buildLive(s); }
+  // ECU / wideband pills
+  const ecu = $("ecuPill");
+  const rate = s.rate > 0 ? ` · ${s.rate.toFixed(1)}/s` : "";
+  const [ecuCls, ecuTxt] = s.paused ? ["warn", "Paused"] : !s.ecu_port ? ["", "No ECU"] :
+    s.conn === "connected" ? ["ok", "Logging" + rate] : s.conn === "error" ? ["err", "ECU error"] : ["warn", "Connecting"];
+  ecu.className = "pill " + ecuCls; ecu.textContent = ecuTxt;
+  ecu.title = s.ident || "";
+  const wb = $("wbPill");
+  wb.hidden = !s.wb_port;
+  wb.className = "pill " + ({ ok: "ok", error: "err", waiting: "warn" }[s.wb] || "");
+  wb.textContent = s.wb === "ok" ? "Wideband" : s.wb === "error" ? "Wideband error" : "Wideband …";
+  // drive
+  const d = s.drive;
+  $("driveBig").textContent = d ? dur(d.secs) : s.paused ? "Paused" : "No drive";
+  $("driveSub").textContent = d
+    ? `${when(d.name)} · ${d.pulls} pull${d.pulls === 1 ? "" : "s"}${s.ident ? " · " + s.ident.trim() : ""}`
+    : s.paused ? "The K-line is free for INPA or the laptop" : s.ecu_port ? "Starts when the ECU answers (ignition on)" : "Wideband only";
+  $("pullBadge").hidden = !(d && d.in_pull != null);
+  const pb = $("pauseBtn");
+  pb.textContent = s.paused ? "Resume" : "Pause";
+  pb.className = s.paused ? "primary" : "";
+  // values
+  const stale = !s.paused && s.ecu_port && (s.age_ms == null || s.age_ms > 2000);
+  $("live").classList.toggle("stale", !!stale);
+  s.values.forEach((v, i) => { const e = $("v" + i); if (e) e.textContent = fmt(v, s.decimals[i]); });
+  for (const i of ($("tiles").dataset.idx || "").split(",").filter(Boolean).map(Number)) {
+    const v = s.values[i];
+    $("tv" + i).textContent = fmt(v, i === s.keys.rpm ? 0 : Math.min(s.decimals[i], 2));
+    $("tile" + i).classList.toggle("knock", i === s.keys.knock && v < 0);
+  }
+  // messages, newest first
+  $("msgs").innerHTML = s.msgs.slice().reverse().map((m) => `<div class="${esc(m.level)}"><time>${esc(m.at)}</time>${esc(m.msg)}</div>`).join("") || '<div class="empty">No messages</div>';
+  $("disk").textContent = s.disk_free_mb != null ? `${(s.disk_free_mb / 1024).toFixed(1)} GB free of ${(s.disk_total_mb / 1024).toFixed(1)} GB` : "";
+  $("ver").textContent = `ms41-logger ${s.version} · running since ${s.started}`;
+  $("dir").textContent = s.out_dir;
+  // the logger restarted (new parameters): fetch the chooser again
+  if (s.started !== lastStarted) { lastStarted = s.started; loadParams(); }
+  // refresh the log list when a pull was saved or a drive started / ended
+  const dn = d ? d.name : null;
+  if (s.pulls_session !== lastPulls || dn !== lastDrive) { lastPulls = s.pulls_session; lastDrive = dn; loadLogs(); }
+}
+
+async function poll() {
+  try {
+    const r = await fetch("api/state", { cache: "no-store" });
+    state = await r.json();
+    $("offline").style.display = "none";
+    render(state);
+  } catch (e) {
+    $("offline").style.display = "block";
+  }
+  setTimeout(poll, document.hidden ? 3000 : 250);
+}
+
+function pullLine(l) {
+  const p = l.pull || {};
+  const afr = p.afr_min != null ? ` · AFR ${p.afr_min.toFixed(1)}–${p.afr_max.toFixed(1)}` : "";
+  const kn = p.knock_events ? ` · <span class="kn">knock ×${p.knock_events} (${p.knock_min.toFixed(2)}°)</span>` : "";
+  return `<div class="row"><div class="n"><div class="t">${esc(p.label || l.name)}</div><div class="m">${esc(afr.replace(/^ · /, ""))}${kn}</div></div>
+    <a class="dl" href="logs/${encodeURIComponent(l.name)}" download>CSV</a></div>`;
+}
+
+async function loadLogs() {
+  try {
+    const r = await fetch("api/logs", { cache: "no-store" });
+    const { logs } = await r.json();
+    const drives = logs.filter((l) => l.kind === "drive");
+    const pullsOf = (stem) => logs.filter((l) => l.kind === "pull" && l.name.startsWith(stem + "_pull")).reverse();
+    const used = new Set();
+    let html = drives.map((d) => {
+      const stem = d.name.replace(/_drive\.csv$/, "");
+      const ps = pullsOf(stem); ps.forEach((p) => used.add(p.name));
+      return `<div class="drv"><div class="row"><div class="n"><div class="t">${esc(span(d))}${d.active ? ' <span class="pill ok" style="margin-left:4px">recording</span>' : ""}</div>
+        <div class="m">${size(d.size)} · ${ps.length} pull${ps.length === 1 ? "" : "s"}</div></div>
+        <a class="dl" href="logs/${encodeURIComponent(d.name)}" download>CSV</a>
+        ${d.active ? "" : `<button class="small ghost" data-del="${esc(d.name)}" title="Delete drive and its pulls">Delete</button>`}</div>
+        ${ps.length ? `<div class="pulls">${ps.map(pullLine).join("")}</div>` : ""}</div>`;
+    }).join("");
+    // pulls whose drive file was not kept (save_drives = false) and other CSVs
+    const rest = logs.filter((l) => l.kind !== "drive" && !used.has(l.name));
+    if (rest.length) html += `<div class="drv"><div class="m">Other files</div><div class="pulls">${rest.map(pullLine).join("")}</div></div>`;
+    $("logs").innerHTML = html || '<div class="empty">No logs yet. A drive is saved when the ECU answers.</div>';
+  } catch (e) { /* the state poll shows the offline banner */ }
+}
+
+$("logs").addEventListener("click", async (e) => {
+  const name = e.target.dataset && e.target.dataset.del;
+  if (!name) return;
+  const stem = name.replace(/_drive\.csv$/, "");
+  if (!confirm(`Delete ${when(name)} and its pull files?`)) return;
+  const r = await fetch("api/logs").then((r) => r.json());
+  const files = r.logs.filter((l) => l.name === name || l.name.startsWith(stem + "_pull")).map((l) => l.name);
+  for (const f of files) await fetch("api/delete/" + encodeURIComponent(f), { method: "POST" });
+  loadLogs();
+});
+
+$("pauseBtn").addEventListener("click", async () => {
+  if (!state) return;
+  if (!state.paused && state.drive && !confirm("Pause logging? The current drive is closed and the K-line is released.")) return;
+  await fetch(state.paused ? "api/resume" : "api/pause", { method: "POST" });
+});
+
+poll();
+setInterval(loadLogs, 15000);
+</script>
+</body>
+</html>

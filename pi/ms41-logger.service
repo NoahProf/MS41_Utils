@@ -1,0 +1,25 @@
+[Unit]
+Description=MS41 in-car logger
+# Start without waiting for the network: logging must not depend on Wi-Fi
+After=local-fs.target
+RequiresMountsFor=/data
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/ms41-logger /etc/ms41-logger/ms41-logger.toml
+Restart=always
+RestartSec=2
+User=ms41
+Group=dialout
+# SIGTERM on stop / shutdown: the logger closes and fsyncs the current drive
+KillSignal=SIGTERM
+TimeoutStopSec=8
+# Hardening: only the log folder is writable
+ProtectSystem=strict
+ReadWritePaths=/data/logs
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,17 @@
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+*.log
+.DS_Store
+# your own ROMs / logs / definitions stay out of the repo
+*.bin
+*.BIN
+*.csv
+*.xml
+/logs/
+target/
+# saved forum threads (copyrighted, may contain usernames)
+docs/forum/
+# private tuning notes
+docs/ms41-knowledge-base.md

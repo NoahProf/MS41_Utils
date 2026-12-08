@@ -1,0 +1,61 @@
+# Tests the app and builds the Windows installer.
+# Every run has the installer as an artifact; a version tag (v0.1.0) also puts it on the
+# Releases page, where the README links to.
+name: windows-app
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+    paths: ["src/**", "src-tauri/**", "crates/ms41-core/**", "tests/**", "index.html", "*.json", "vite.config.ts", "Cargo.toml", "Cargo.lock", ".github/workflows/windows-app.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag and app version must match
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME, but src-tauri/tauri.conf.json says $version"
+            exit 1
+          fi
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: npm test
+      - run: npm run tauri build
+      # Fixed name, so that releases/latest/download/... always works
+      - run: cp target/release/bundle/nsis/*-setup.exe MS41-Utils-setup.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MS41-Utils-setup
+          path: MS41-Utils-setup.exe
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: MS41-Utils-setup }
+      # pi-logger.yml uploads to the same release; whichever is first creates it
+      - run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes || gh release view "$GITHUB_REF_NAME"
+          gh release upload "$GITHUB_REF_NAME" MS41-Utils-setup.exe --clobber

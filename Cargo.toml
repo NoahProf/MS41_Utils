@@ -1,0 +1,14 @@
+[workspace]
+resolver = "2"
+members = ["src-tauri", "crates/ms41-core", "crates/ms41-logger"]
+
+# Keep build output small (Tauri debug builds with full debug info are several GB);
+# line tables still give file:line in panic backtraces.
+[profile.dev]
+debug = "line-tables-only"
+[profile.dev.package."*"]
+debug = 0
+
+[profile.release]
+strip = true
+codegen-units = 4

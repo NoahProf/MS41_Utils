@@ -1,0 +1,15 @@
+[package]
+name = "ms41-logger"
+version = "0.1.0"
+description = "Headless MS41 DS2 logger for a Raspberry Pi in the car: logs every drive, saves pulls, web page for phone"
+edition = "2021"
+license = "GPL-3.0-only"
+
+[dependencies]
+ms41-core = { path = "../ms41-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+tiny_http = "0.12"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+ctrlc = { version = "3", features = ["termination"] }

@@ -1,0 +1,15 @@
+[package]
+name = "ms41-core"
+version = "0.1.0"
+description = "MS41 DS2 logging core: K-line protocol, serial links, AEM wideband, poll loop, logger definitions, CSV and pull detection"
+edition = "2021"
+license = "GPL-3.0-only"
+
+[features]
+# USB vendor/product names in the port list. Needs libudev on Linux, so the headless
+# logger leaves it off (it uses fixed udev names instead) and cross-compiles without it.
+usb-info = ["serialport/libudev"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serialport = { version = "4", default-features = false }

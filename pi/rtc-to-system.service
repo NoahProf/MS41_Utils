@@ -1,0 +1,18 @@
+[Unit]
+Description=Set the system clock from the DS3231 RTC (no internet in the car)
+# Raspberry Pi OS Lite (trixie) has no hwclock, and the RTC driver is a module, so the kernel
+# doesn't set the time from it at boot. Install only with the RTC fitted (it waits up to 10 s):
+#   sudo install -m 0644 pi/rtc-to-system.service /etc/systemd/system/
+#   sudo systemctl enable rtc-to-system.service
+DefaultDependencies=no
+After=systemd-modules-load.service
+Before=time-set.target sysinit.target ms41-logger.service
+Wants=time-set.target
+
+[Service]
+Type=oneshot
+# wait up to 10 s for the RTC driver, then copy its UTC time into the system clock
+ExecStart=/bin/sh -c 'for i in $(seq 50); do [ -r /sys/class/rtc/rtc0/time ] && cat /sys/class/rtc/rtc0/time >/dev/null 2>&1 && break; sleep 0.2; done; d=$(cat /sys/class/rtc/rtc0/date) && t=$(cat /sys/class/rtc/rtc0/time) && date -u -s "$d $t"'
+
+[Install]
+WantedBy=sysinit.target

@@ -1,0 +1,55 @@
+# ms41-logger configuration. Copy to /etc/ms41-logger/ms41-logger.toml.
+# Every setting has a default; delete what you don't need to change.
+# Check it with:  ms41-logger --check /etc/ms41-logger/ms41-logger.toml
+
+[ecu]
+# K+DCAN cable. /dev/ms41-kdcan is the fixed name from 99-ms41-logger.rules.
+# "DEMO-ECU" = built-in simulator, "" = no ECU (wideband only).
+port = "/dev/ms41-kdcan"
+dtr = false
+rts = false
+# RomRaider logger definition (the same file the desktop app uses).
+# Empty = built-in definition with the simulator's parameters only.
+logger_def = "/etc/ms41-logger/MS41 Logger Definitions.xml"
+# ECU id in the definition. Empty = the only one in the file.
+ecu_id = "SHINDE1"
+# Parameters by name or id, as in the app. Empty = the app's default set.
+# Fewer parameters = more samples per second (about 15/s with the default set).
+params = []
+
+[wideband]
+# AEM UEGO serial adapter. "" = none, "DEMO-AEM" = simulator.
+port = "/dev/ms41-aem"
+baud = 9600
+
+[output]
+# Separate data partition (see SETUP.md), so the system can stay read-only.
+dir = "/data/logs"
+# Whole drive in <date>_<time>_drive.csv
+save_drives = true
+# Shorter drives without a pull are deleted (ignition on, engine not started)
+min_drive_s = 10
+# No ECU answer for this long ends the drive (s)
+drive_end_s = 15
+# Delete the oldest logs when all together are bigger than this (MB). 0 = never.
+max_total_mb = 8000
+# Flush and fsync every … s: the most a sudden power cut can lose
+sync_every_s = 2
+
+[pulls]
+# Save each full-throttle pull to <date>_<time>_pullNN.csv (and a summary in pulls.jsonl)
+enabled = true
+# Throttle % that starts a pull. The MS41 reads ~75.7 % at full throttle.
+tps = 70
+# Shortest pull (s)
+min_dur = 0.8
+# Throttle dips shorter than this don't end the pull (gear change, s)
+gap = 0.4
+# Seconds before / after the pull in the pull file
+pre_s = 2
+post_s = 2
+
+[web]
+# Live page for the phone and log download for the desktop app ("Import from car")
+enabled = true
+bind = "0.0.0.0:8080"
